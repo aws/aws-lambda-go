@@ -105,6 +105,31 @@ func TestUnmarshalInteger(t *testing.T) {
 	assert.Equal(t, int64(123), i)
 }
 
+func TestUnmarshalInt64(t *testing.T) {
+	// Values outside the int32 range, such as epoch milliseconds, must come back exact.
+	tests := []struct {
+		number string
+		want   int64
+	}{
+		{number: "1764936000000", want: 1764936000000},
+		{number: "9007199254740993", want: 9007199254740993},
+		{number: "-9223372036854775808", want: -9223372036854775808},
+	}
+	for _, tt := range tests {
+		var av DynamoDBAttributeValue
+		err := json.Unmarshal([]byte(`{ "N": "`+tt.number+`"}`), &av)
+		assert.Nil(t, err)
+
+		i, err := av.Int64()
+		assert.Nil(t, err)
+		assert.Equal(t, tt.want, i)
+
+		i, err = av.Integer()
+		assert.Nil(t, err)
+		assert.Equal(t, tt.want, i)
+	}
+}
+
 func TestUnmarshalFloat(t *testing.T) {
 	input := []byte(`{ "N": "123.45"}`)
 
