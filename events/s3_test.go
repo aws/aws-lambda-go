@@ -33,6 +33,25 @@ func TestS3EventMarshaling(t *testing.T) {
 	assert.JSONEq(t, string(exepectedOutputJSON), string(outputJSON))
 }
 
+func TestS3ObjectURLDecodedKey(t *testing.T) {
+	// S3 event notifications URL-encode object keys, writing a space as '+'.
+	tests := []struct {
+		key  string
+		want string
+	}{
+		{key: "Happy+Face.jpg", want: "Happy Face.jpg"},
+		{key: "Happy%20Face.jpg", want: "Happy Face.jpg"},
+		{key: "1%2B1%3D2.txt", want: "1+1=2.txt"},
+	}
+	for _, tt := range tests {
+		var object S3Object
+		err := json.Unmarshal([]byte(`{"key": "`+tt.key+`"}`), &object)
+		assert.NoError(t, err)
+		assert.Equal(t, tt.key, object.Key)
+		assert.Equal(t, tt.want, object.URLDecodedKey)
+	}
+}
+
 func TestS3TestEventMarshaling(t *testing.T) {
 	inputJSON := []byte(`{
 	    "Service" :"Amazon S3",
