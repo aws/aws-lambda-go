@@ -6,6 +6,7 @@ import (
 	"archive/zip"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -72,15 +73,20 @@ func compressExeAndArgs(outZipPath string, exePath string, args []string) error 
 	if err != nil {
 		return err
 	}
+	return writeArchive(zipFile, exePath, args)
+}
+
+func writeArchive(out io.WriteCloser, exePath string, args []string) (err error) {
+	zipWriter := zip.NewWriter(out)
 	defer func() {
-		closeErr := zipFile.Close()
-		if closeErr != nil {
-			fmt.Fprintf(os.Stderr, "Failed to close zip file: %v\n", closeErr)
+		// Close writes the ZIP directory and flushes buffered data before out is closed.
+		if closeErr := zipWriter.Close(); err == nil {
+			err = closeErr
+		}
+		if closeErr := out.Close(); err == nil {
+			err = closeErr
 		}
 	}()
-
-	zipWriter := zip.NewWriter(zipFile)
-	defer zipWriter.Close()
 	data, err := os.ReadFile(exePath)
 	if err != nil {
 		return err
