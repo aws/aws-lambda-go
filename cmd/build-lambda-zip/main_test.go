@@ -157,3 +157,38 @@ func TestCompressExeAndArgs(t *testing.T) {
 	})
 
 }
+
+type archiveOutput struct {
+	io.Writer
+	closeErr error
+	closed   bool
+}
+
+func (o *archiveOutput) Close() error {
+	o.closed = true
+	return o.closeErr
+}
+
+func TestWriteArchiveErrors(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "bootstrap")
+	require.NoError(t, os.WriteFile(exe, []byte("hello"), 0600))
+
+	t.Run("final flush", func(t *testing.T) {
+		out := &archiveOutput{Writer: failingWriter{}, closeErr: io.ErrClosedPipe}
+		require.ErrorIs(t, writeArchive(out, exe, nil), io.ErrShortWrite)
+		require.True(t, out.closed)
+	})
+	t.Run("output close", func(t *testing.T) {
+		out := &archiveOutput{Writer: io.Discard, closeErr: io.ErrClosedPipe}
+		require.ErrorIs(t, writeArchive(out, exe, nil), io.ErrClosedPipe)
+	})
+	t.Run("input error takes precedence", func(t *testing.T) {
+		out := &archiveOutput{Writer: io.Discard, closeErr: io.ErrClosedPipe}
+		require.ErrorIs(t, writeArchive(out, exe, []string{exe + ".missing"}), os.ErrNotExist)
+		require.True(t, out.closed)
+	})
+}
+
+type failingWriter struct{}
+
+func (failingWriter) Write([]byte) (int, error) { return 0, io.ErrShortWrite }
