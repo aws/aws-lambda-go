@@ -3,6 +3,7 @@ package events
 
 import (
 	"encoding/json"
+	"strconv"
 	"testing"
 	"time"
 
@@ -67,4 +68,25 @@ func TestMarshalMilliSecondsEpochTime(t *testing.T) {
 	}
 
 	assert.Equal(t, "1480641523476", string(marshaled))
+}
+
+func TestEpochTimeMarshalOutsideUnixNanoRange(t *testing.T) {
+	for _, tm := range []time.Time{
+		{},
+		time.Date(1600, time.January, 1, 0, 0, 0, 0, time.UTC),
+		time.Date(2300, time.January, 1, 0, 0, 0, 500*1000000, time.UTC),
+	} {
+		marshaled, err := json.Marshal(MilliSecondsEpochTime{tm})
+		assert.NoError(t, err)
+		assert.Equal(t, strconv.FormatInt(tm.UnixMilli(), 10), string(marshaled))
+		var ms MilliSecondsEpochTime
+		assert.NoError(t, json.Unmarshal(marshaled, &ms))
+		assert.True(t, tm.Equal(ms.Time), "milliseconds round trip of %v gave %v", tm, ms.Time)
+
+		marshaled, err = json.Marshal(SecondsEpochTime{tm})
+		assert.NoError(t, err)
+		var s SecondsEpochTime
+		assert.NoError(t, json.Unmarshal(marshaled, &s))
+		assert.True(t, tm.Equal(s.Time), "seconds round trip of %v gave %v", tm, s.Time)
+	}
 }
