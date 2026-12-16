@@ -23,11 +23,11 @@ type MilliSecondsEpochTime struct {
 }
 
 const secondsToNanoSecondsFactor = 1000000000
-const milliSecondsToNanoSecondsFactor = 1000000
 
 func (e SecondsEpochTime) MarshalJSON() ([]byte, error) {
-	// UnixNano() returns the epoch in nanoseconds
-	unixTime := float64(e.UnixNano()) / float64(secondsToNanoSecondsFactor)
+	// UnixNano() is undefined outside the years 1678-2262 (including the
+	// zero time), so build the value from whole seconds and nanoseconds.
+	unixTime := float64(e.Unix()) + float64(e.Nanosecond())/float64(secondsToNanoSecondsFactor)
 	return json.Marshal(unixTime)
 }
 
@@ -48,8 +48,7 @@ func (e *SecondsEpochTime) UnmarshalJSON(b []byte) error {
 }
 
 func (e MilliSecondsEpochTime) MarshalJSON() ([]byte, error) {
-	// UnixNano() returns the epoch in nanoseconds
-	unixTimeMs := e.UnixNano() / milliSecondsToNanoSecondsFactor
+	unixTimeMs := e.UnixMilli()
 	return json.Marshal(unixTimeMs)
 }
 
