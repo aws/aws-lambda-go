@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"strings"
 )
 
@@ -39,6 +40,11 @@ func (c CloudwatchLogsRawData) Parse() (d CloudwatchLogsData, err error) {
 
 	dec := json.NewDecoder(zr)
 	err = dec.Decode(&d)
+	if err == nil {
+		// A complete JSON value can precede the end of the gzip stream.
+		// Read through the trailer so gzip can verify it.
+		_, err = io.Copy(io.Discard, zr)
+	}
 
 	return
 }

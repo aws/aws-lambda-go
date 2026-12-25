@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"io"
 	"reflect"
 	"testing"
 
@@ -133,5 +134,27 @@ func TestCloudwatchLogsParseMalformedData(t *testing.T) {
 	}
 	if _, err := (CloudwatchLogsRawData{Data: "\x1f\x8b"}).Parse(); err == nil {
 		t.Error("expected an error for a truncated gzip header")
+	}
+}
+
+func TestCloudwatchLogsParseTruncatedTrailer(t *testing.T) {
+	var event CloudwatchLogsEvent
+	if err := json.Unmarshal(tst.ReadJSONFromFile(t, "./testdata/cloudwatch-logs-event.json"), &event); err != nil {
+		t.Fatal(err)
+	}
+	data, err := base64.StdEncoding.DecodeString(event.AWSLogs.Data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = data[:len(data)-1]
+	for name, input := range map[string]string{
+		"kinesis": string(data),
+		"direct":  base64.StdEncoding.EncodeToString(data),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if _, err := (CloudwatchLogsRawData{Data: input}).Parse(); !errors.Is(err, io.ErrUnexpectedEOF) {
+				t.Errorf("expected a truncated stream error, got %v", err)
+			}
+		})
 	}
 }
