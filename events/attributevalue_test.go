@@ -5,6 +5,7 @@ package events
 import (
 	"encoding/base64"
 	"encoding/json"
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -302,5 +303,28 @@ func Test_DynamoDBAttributeValue_NewAttribute(t *testing.T) {
 		av := NewStringSetAttribute([]string{"test", "test"})
 		assert.Equal(t, DataTypeStringSet, av.DataType())
 		assert.Equal(t, []string{"test", "test"}, av.StringSet())
+	}
+}
+
+func BenchmarkUnmarshalDynamoDBMap(b *testing.B) {
+	for _, size := range []int{2, 32, 128} {
+		b.Run(strconv.Itoa(size), func(b *testing.B) {
+			fields := make(map[string]DynamoDBAttributeValue, size)
+			for i := 0; i < size; i++ {
+				fields[strconv.Itoa(i)] = NewStringAttribute("value")
+			}
+			data, err := json.Marshal(NewMapAttribute(fields))
+			if err != nil {
+				b.Fatal(err)
+			}
+
+			b.ReportAllocs()
+			for b.Loop() {
+				var av DynamoDBAttributeValue
+				if err := json.Unmarshal(data, &av); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
 	}
 }
