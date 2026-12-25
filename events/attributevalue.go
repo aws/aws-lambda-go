@@ -422,7 +422,7 @@ func unmarshalMap(target *DynamoDBAttributeValue, value interface{}) error {
 		return errors.New("DynamoDBAttributeValue: M type should contain a map")
 	}
 
-	DynamoDBAttributeValues := make(map[string]DynamoDBAttributeValue)
+	DynamoDBAttributeValues := make(map[string]DynamoDBAttributeValue, len(m))
 	for k, v := range m {
 
 		elementMap, ok := v.(map[string]interface{})
