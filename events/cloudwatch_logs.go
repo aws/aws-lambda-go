@@ -5,6 +5,8 @@ import (
 	"compress/gzip"
 	"encoding/base64"
 	"encoding/json"
+	"io"
+	"strings"
 )
 
 // CloudwatchLogsEvent represents raw data from a cloudwatch logs event
@@ -12,17 +14,22 @@ type CloudwatchLogsEvent struct {
 	AWSLogs CloudwatchLogsRawData `json:"awslogs"`
 }
 
-// CloudwatchLogsRawData contains gzipped base64 json representing the bulk
-// of a cloudwatch logs event
+// CloudwatchLogsRawData contains gzipped CloudWatch Logs JSON. Data is base64
+// encoded in a direct Logs event or already decoded in KinesisRecord.Data.
 type CloudwatchLogsRawData struct {
 	Data string `json:"data"`
 }
 
 // Parse returns a struct representing a usable CloudwatchLogs event
 func (c CloudwatchLogsRawData) Parse() (d CloudwatchLogsData, err error) {
-	data, err := base64.StdEncoding.DecodeString(c.Data)
-	if err != nil {
-		return
+	var data []byte
+	if strings.HasPrefix(c.Data, "\x1f\x8b") {
+		data = []byte(c.Data)
+	} else {
+		data, err = base64.StdEncoding.DecodeString(c.Data)
+		if err != nil {
+			return
+		}
 	}
 
 	zr, err := gzip.NewReader(bytes.NewBuffer(data))
@@ -33,6 +40,11 @@ func (c CloudwatchLogsRawData) Parse() (d CloudwatchLogsData, err error) {
 
 	dec := json.NewDecoder(zr)
 	err = dec.Decode(&d)
+	if err == nil {
+		// A complete JSON value can precede the end of the gzip stream.
+		// Read through the trailer so gzip can verify it.
+		_, err = io.Copy(io.Discard, zr)
+	}
 
 	return
 }
