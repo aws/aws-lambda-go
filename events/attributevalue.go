@@ -416,13 +416,30 @@ func unmarshalList(target *DynamoDBAttributeValue, value interface{}) error {
 	return nil
 }
 
+// Only reserve the full map when every child is a known valid string or
+// number. Other maps grow as they decode, so an early error stays cheap.
+func mapCapacity(m map[string]interface{}) int {
+	for _, v := range m {
+		child, ok := v.(map[string]interface{})
+		if !ok || len(child) != 1 {
+			return 0
+		}
+		if _, ok := child["S"].(string); !ok {
+			if _, ok := child["N"].(string); !ok {
+				return 0
+			}
+		}
+	}
+	return len(m)
+}
+
 func unmarshalMap(target *DynamoDBAttributeValue, value interface{}) error {
 	m, ok := value.(map[string]interface{})
 	if !ok {
 		return errors.New("DynamoDBAttributeValue: M type should contain a map")
 	}
 
-	DynamoDBAttributeValues := make(map[string]DynamoDBAttributeValue)
+	DynamoDBAttributeValues := make(map[string]DynamoDBAttributeValue, mapCapacity(m))
 	for k, v := range m {
 
 		elementMap, ok := v.(map[string]interface{})
