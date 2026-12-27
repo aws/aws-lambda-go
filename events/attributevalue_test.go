@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestUnmarshalBinary(t *testing.T) {
@@ -326,5 +327,37 @@ func BenchmarkUnmarshalDynamoDBMap(b *testing.B) {
 				}
 			}
 		})
+	}
+}
+
+func TestUnmarshalDynamoDBMapMixedChildren(t *testing.T) {
+	av := NewStringAttribute("previous")
+	for _, bad := range []string{"null", `{"S":false}`, `{"N":0}`, `{"S":"ok","N":"1"}`, `{"M":{"bad":null}}`} {
+		data := []byte(`{"M":{"ok":{"S":"value"},"bad":` + bad + `}}`)
+		require.Error(t, json.Unmarshal(data, &av))
+		require.Equal(t, NewStringAttribute("previous"), av)
+	}
+	require.NoError(t, json.Unmarshal([]byte(`{"M":{"s":{"S":"text"},"n":{"N":"42"},"b":{"BOOL":true}}}`), &av))
+	assert.Equal(t, "text", av.Map()["s"].String())
+	assert.Equal(t, "42", av.Map()["n"].Number())
+	assert.True(t, av.Map()["b"].Boolean())
+}
+
+func BenchmarkUnmarshalDynamoDBMapMixedError(b *testing.B) {
+	fields := make(map[string]interface{}, 128)
+	for i := 0; i < 128; i += 2 {
+		fields[strconv.Itoa(i)] = NewStringAttribute("value")
+		fields[strconv.Itoa(i+1)] = nil
+	}
+	data, err := json.Marshal(map[string]interface{}{"M": fields})
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.ReportAllocs()
+	for b.Loop() {
+		var av DynamoDBAttributeValue
+		if json.Unmarshal(data, &av) == nil {
+			b.Fatal("expected invalid child")
+		}
 	}
 }
