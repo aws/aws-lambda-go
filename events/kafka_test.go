@@ -3,6 +3,8 @@ package events
 
 import (
 	"encoding/json"
+	"math/rand"
+	"strconv"
 	"testing"
 
 	"github.com/aws/aws-lambda-go/events/test"
@@ -61,4 +63,47 @@ func TestKafkaEventMarshaling(t *testing.T) {
 
 func TestKafkaMarshalingMalformedJson(t *testing.T) {
 	test.TestMalformedJson(t, &KafkaEvent{})
+}
+
+func TestJSONNumberBytesMarshalJSON(t *testing.T) {
+	all := make(JSONNumberBytes, 256)
+	for i := range all {
+		all[i] = byte(i)
+	}
+	for _, input := range []JSONNumberBytes{nil, {}, {0, 127, 128, 255}, all} {
+		signed := make([]int8, len(input))
+		for i := range input {
+			signed[i] = int8(input[i])
+		}
+		want, err := json.Marshal(signed)
+		assert.NoError(t, err)
+		got, err := input.MarshalJSON()
+		assert.NoError(t, err)
+		assert.Equal(t, string(want), string(got))
+	}
+}
+
+func BenchmarkKafkaHeader(b *testing.B) {
+	for _, size := range []int{0, 1, 16, 128, 1024} {
+		header := make(JSONNumberBytes, size)
+		rng := rand.New(rand.NewSource(1))
+		for i := range header {
+			header[i] = byte(rng.Intn(256))
+		}
+		record := KafkaRecord{Topic: "events", Headers: []map[string]JSONNumberBytes{{"id": header}}}
+		b.Run("Bytes/"+strconv.Itoa(size), func(b *testing.B) {
+			for b.Loop() {
+				if _, err := header.MarshalJSON(); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+		b.Run("Record/"+strconv.Itoa(size), func(b *testing.B) {
+			for b.Loop() {
+				if _, err := json.Marshal(&record); err != nil {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
 }
