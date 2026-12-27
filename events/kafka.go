@@ -4,6 +4,7 @@ package events
 
 import (
 	"encoding/json"
+	"strconv"
 )
 
 type KafkaEvent struct {
@@ -29,11 +30,30 @@ type JSONNumberBytes []byte
 
 // MarshalJSON converts byte array into array of signed integers.
 func (b JSONNumberBytes) MarshalJSON() ([]byte, error) {
-	signedNumbers := make([]int8, len(b))
-	for i, value := range b {
-		signedNumbers[i] = int8(value)
+	// Count digits, signs and separators so the output fits in one allocation.
+	size := 2
+	for _, value := range b {
+		n := int8(value)
+		switch {
+		case n <= -100:
+			size += 5
+		case n <= -10 || n >= 100:
+			size += 4
+		case n < 0 || n >= 10:
+			size += 3
+		default:
+			size += 2
+		}
 	}
-	return json.Marshal(signedNumbers)
+	buf := make([]byte, 1, size)
+	buf[0] = '['
+	for i, value := range b {
+		if i > 0 {
+			buf = append(buf, ',')
+		}
+		buf = strconv.AppendInt(buf, int64(int8(value)), 10)
+	}
+	return append(buf, ']'), nil
 }
 
 // UnmarshalJSON converts a given json with potential negative values into byte array.
