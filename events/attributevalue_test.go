@@ -337,6 +337,10 @@ func TestUnmarshalDynamoDBMapMixedChildren(t *testing.T) {
 		require.Error(t, json.Unmarshal(data, &av))
 		require.Equal(t, NewStringAttribute("previous"), av)
 	}
+	require.NoError(t, json.Unmarshal([]byte(`{"M":{"s":{"S":"text"},"n":{"N":"42"}}}`), &av))
+	assert.Equal(t, "text", av.Map()["s"].String())
+	assert.Equal(t, "42", av.Map()["n"].Number())
+
 	require.NoError(t, json.Unmarshal([]byte(`{"M":{"s":{"S":"text"},"n":{"N":"42"},"b":{"BOOL":true}}}`), &av))
 	assert.Equal(t, "text", av.Map()["s"].String())
 	assert.Equal(t, "42", av.Map()["n"].Number())
