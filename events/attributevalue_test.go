@@ -44,6 +44,32 @@ func TestUnmarshalBinarySet(t *testing.T) {
 	assert.Equal(t, "AAEqQQ==", base64.StdEncoding.EncodeToString(av.BinarySet()[1]))
 }
 
+func TestUnmarshalBinarySetRejectsNonStringElements(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+	}{
+		{name: "number", input: `{"BS":[1]}`},
+		{name: "boolean", input: `{"BS":[true]}`},
+		{name: "null", input: `{"BS":[null]}`},
+		{name: "array", input: `{"BS":[[]]}`},
+		{name: "object", input: `{"BS":[{}]}`},
+		{name: "nested in list", input: `{"L":[{"BS":[1]}]}`},
+		{name: "nested in map", input: `{"M":{"key":{"BS":[1]}}}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var av DynamoDBAttributeValue
+			var err error
+			assert.NotPanics(t, func() {
+				err = json.Unmarshal([]byte(tt.input), &av)
+			})
+			assert.Error(t, err)
+		})
+	}
+}
+
 func TestUnmarshalList(t *testing.T) {
 	input := []byte(`{ "L": [
             { "S": "Cookies"},
