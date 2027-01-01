@@ -378,7 +378,10 @@ func unmarshalBinarySet(target *DynamoDBAttributeValue, value interface{}) error
 
 	for index, element := range list {
 		var err error
-		elementString := element.(string)
+		elementString, ok := element.(string)
+		if !ok {
+			return errors.New("DynamoDBAttributeValue: BS type should contain a list of base64 strings")
+		}
 		binarySet[index], err = base64.StdEncoding.DecodeString(elementString)
 		if err != nil {
 			return err
