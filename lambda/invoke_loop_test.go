@@ -450,6 +450,8 @@ type requestRecord struct {
 	responses    [][]byte
 	contentTypes []string
 	xrayCauses   []string
+	// invocationIDs maps each POSTed URL path to the values of headerInvocationID
+	invocationIDs map[string][]string
 }
 
 type eventMetadata struct {
@@ -460,6 +462,7 @@ type eventMetadata struct {
 	requestID     string
 	functionARN   string
 	tenantID      string
+	invocationID  string
 }
 
 func defaultInvokeMetadata() eventMetadata {
@@ -487,7 +490,7 @@ func runtimeAPIServer(eventPayload string, failAfter int, overrides ...eventMeta
 	ctx, cancel := context.WithCancel(context.Background())
 	numInvokesRequested := 0
 	numInvokesRequestedLock := sync.Mutex{}
-	record := &requestRecord{}
+	record := &requestRecord{invocationIDs: map[string][]string{}}
 
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method {
@@ -518,6 +521,9 @@ func runtimeAPIServer(eventPayload string, failAfter int, overrides ...eventMeta
 			if metadata.tenantID != "" {
 				w.Header().Add(string(headerTenantID), metadata.tenantID)
 			}
+			if metadata.invocationID != "" {
+				w.Header().Add(headerInvocationID, metadata.invocationID)
+			}
 			w.WriteHeader(http.StatusOK)
 			_, _ = w.Write([]byte(eventPayload))
 		case http.MethodPost:
@@ -531,6 +537,7 @@ func runtimeAPIServer(eventPayload string, failAfter int, overrides ...eventMeta
 			record.responses = append(record.responses, response.Bytes())
 			record.contentTypes = append(record.contentTypes, r.Header.Get("Content-Type"))
 			record.xrayCauses = append(record.xrayCauses, r.Header.Get(headerXRayErrorCause))
+			record.invocationIDs[r.URL.Path] = r.Header.Values(headerInvocationID)
 			record.lock.Unlock()
 			if done {
 				// all handlers are done, cancel the context to let the GET handler exit.

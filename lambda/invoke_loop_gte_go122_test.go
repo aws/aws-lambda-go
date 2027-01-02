@@ -37,6 +37,7 @@ func TestRuntimeAPILoopWithConcurrency(t *testing.T) {
 	for i := range nInvokes {
 		m := defaultInvokeMetadata()
 		m.requestID = fmt.Sprintf("request-%d", i)
+		m.invocationID = fmt.Sprintf("invocation-%d", i)
 		metadata[i] = m
 	}
 
@@ -79,12 +80,16 @@ func TestRuntimeAPILoopWithConcurrency(t *testing.T) {
 		assert.Equal(t, 1, count, "response %s seen %d times", response, count)
 	}
 	for i := range nInvokes {
+		outcome := "response"
 		switch i % 10 {
 		case 6, 7:
+			outcome = "error"
 			assert.Contains(t, responses, fmt.Sprintf(`{"errorMessage":"error-request-%d","errorType":"errorString"}`, i))
 		default:
 			assert.Contains(t, responses, fmt.Sprintf(`"request-%d"`, i))
 		}
+		path := fmt.Sprintf("/2018-06-01/runtime/invocation/request-%d/%s", i, outcome)
+		assert.Equal(t, []string{fmt.Sprintf("invocation-%d", i)}, record.invocationIDs[path], path)
 	}
 }
 
