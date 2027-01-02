@@ -110,6 +110,47 @@ func TestClientDoneAndError(t *testing.T) {
 	assert.Equal(t, expectedPayloadsRecived, capturedResponses)
 }
 
+func TestClientEchoesInvocationID(t *testing.T) {
+	for name, invocationID := range map[string]string{
+		"present": "the-invocation-id",
+		"absent":  "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			posted := map[string][]string{}
+			ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet {
+					w.Header().Set(headerAWSRequestID, "theid")
+					if invocationID != "" {
+						w.Header().Set(headerInvocationID, invocationID)
+					}
+					return
+				}
+				posted[r.URL.Path] = r.Header.Values(headerInvocationID)
+				w.WriteHeader(http.StatusAccepted)
+			}))
+			defer ts.Close()
+
+			var expected []string // the header must be omitted if next() did not provide it
+			if invocationID != "" {
+				expected = []string{invocationID}
+			}
+
+			client := newRuntimeAPIClient(serverAddress(ts))
+			invoke, err := client.next(context.Background())
+			require.NoError(t, err)
+			require.NoError(t, invoke.success(nil, contentTypeJSON))
+			invoke, err = client.next(context.Background())
+			require.NoError(t, err)
+			require.NoError(t, invoke.failure(nil, contentTypeJSON, nil))
+
+			assert.Equal(t, map[string][]string{
+				"/2018-06-01/runtime/invocation/theid/response": expected,
+				"/2018-06-01/runtime/invocation/theid/error":    expected,
+			}, posted)
+		})
+	}
+}
+
 func TestInvalidRequestsForMalformedEndpoint(t *testing.T) {
 	_, err := newRuntimeAPIClient("🚨").next(context.Background())
 	require.Error(t, err)

@@ -24,6 +24,7 @@ const (
 	headerClientContext      = "Lambda-Runtime-Client-Context"
 	headerInvokedFunctionARN = "Lambda-Runtime-Invoked-Function-Arn"
 	headerTenantID           = "Lambda-Runtime-Aws-Tenant-Id"
+	headerInvocationID       = "Lambda-Runtime-Invocation-Id"
 	headerXRayErrorCause     = "Lambda-Runtime-Function-Xray-Error-Cause"
 	trailerLambdaErrorType   = "Lambda-Runtime-Function-Error-Type"
 	trailerLambdaErrorBody   = "Lambda-Runtime-Function-Error-Body"
@@ -83,7 +84,7 @@ func (i *invoke) success(body io.Reader, contentType string) error {
 	defer i.payload.Reset()
 
 	url := i.client.baseURL + i.id + "/response"
-	return i.client.post(url, body, contentType, nil)
+	return i.client.post(url, body, contentType, nil, i.headers.Get(headerInvocationID))
 }
 
 // failure sends the payload to the Runtime API. This marks the function's invoke as a failure.
@@ -96,7 +97,7 @@ func (i *invoke) failure(body io.Reader, contentType string, causeForXRay []byte
 	defer i.payload.Reset()
 
 	url := i.client.baseURL + i.id + "/error"
-	return i.client.post(url, body, contentType, causeForXRay)
+	return i.client.post(url, body, contentType, causeForXRay, i.headers.Get(headerInvocationID))
 }
 
 // next connects to the Runtime API and waits for a new invoke Request to be available.
@@ -139,7 +140,7 @@ func (c *runtimeAPIClient) next(ctx context.Context) (*invoke, error) {
 	}, nil
 }
 
-func (c *runtimeAPIClient) post(url string, body io.Reader, contentType string, xrayErrorCause []byte) error {
+func (c *runtimeAPIClient) post(url string, body io.Reader, contentType string, xrayErrorCause []byte, invocationID string) error {
 	b := newErrorCapturingReader(body)
 	req, err := http.NewRequest(http.MethodPost, url, b)
 	if err != nil {
@@ -148,6 +149,9 @@ func (c *runtimeAPIClient) post(url string, body io.Reader, contentType string, 
 	req.Trailer = b.Trailer
 	req.Header.Set("User-Agent", c.userAgent)
 	req.Header.Set("Content-Type", contentType)
+	if invocationID != "" {
+		req.Header.Set(headerInvocationID, invocationID)
+	}
 
 	if xrayErrorCause != nil && len(xrayErrorCause) < xrayErrorCauseMaxSize {
 		req.Header.Set(headerXRayErrorCause, string(xrayErrorCause))
