@@ -68,11 +68,23 @@ func TestCustomErrorMarshaling(t *testing.T) {
 		errors.New("boring"),
 		CustomError{errors.New("Something bad happened!")},
 		messages.InvokeResponse_Error{Type: "yolo", Message: "hello"},
+		messages.InvokeResponse_Error{
+			Type:    "string",
+			Message: "boom",
+			StackTrace: []*messages.InvokeResponse_Error_StackFrame{
+				{Path: "main.go", Line: 42, Label: "handler"},
+			},
+		},
 	}
 	expected := []string{
 		`{ "errorType": "errorString", "errorMessage": "boring"}`,
 		`{ "errorType": "CustomError", "errorMessage": "Something bad happened!" }`,
 		`{ "errorType": "yolo", "errorMessage": "hello" }`,
+		`{
+            "errorType": "string",
+            "errorMessage": "boom",
+            "stackTrace": [{"path": "main.go", "line": 42, "label": "handler"}]
+        }`,
 	}
 	require.Equal(t, len(errors), len(expected))
 	ts, record := runtimeAPIServer(``, len(errors))
