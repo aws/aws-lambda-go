@@ -70,7 +70,7 @@ func TestCloudwatchLogsParse(t *testing.T) {
 				MessageType: "DATA_MESSAGE",
 				LogEvents: []CloudwatchLogsLogEvent{
 					{ID: "eventId1", Timestamp: 1440442987000, Message: "[ERROR] First test message"},
-					{ID: "eventId2", Timestamp: 1440442987001, Message: "[ERROR], Second test message"},
+					{ID: "eventId2", Timestamp: 1440442987001, Message: "[ERROR] Second test message"},
 				},
 			},
 		},
@@ -89,10 +89,10 @@ func TestCloudwatchLogsParse(t *testing.T) {
 				if !test.expectError {
 					t.Errorf("unexpected error: %+v", err)
 				}
+			}
 
-				if !reflect.DeepEqual(test.expectCloudwatchLogsData, d) {
-					t.Errorf("expected: %+v, received: %v", test.expectCloudwatchLogsData, d)
-				}
+			if err == nil && !reflect.DeepEqual(test.expectCloudwatchLogsData, d) {
+				t.Errorf("expected: %+v, received: %v", test.expectCloudwatchLogsData, d)
 			}
 
 			if err == nil && test.expectError {
